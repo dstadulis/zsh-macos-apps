@@ -1,0 +1,521 @@
+#autoload
+# macos-apps — Inspect, map, reload, and launch default & installed macOS applications.
+# SPDX-License-Identifier: MIT
+
+function _macos_apps_json_escape() {
+  emulate -L zsh
+  local s="$1"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  s="${s//$'\b'/\\b}"
+  s="${s//$'\f'/\\f}"
+  s="${s//$'\n'/\\n}"
+  s="${s//$'\r'/\\r}"
+  s="${s//$'\t'/\\t}"
+  if [[ "$s" == *[[:cntrl:]]* ]]; then
+    local out="" ch hex
+    local -i i len=${#s} code
+    for (( i = 1; i <= len; i++ )); do
+      ch="${s[i]}"
+      code=$(( #ch ))
+      if (( code >= 0 && code < 32 )); then
+        printf -v hex '\\u%04x' "$code"
+        out+="$hex"
+      else
+        out+="$ch"
+      fi
+    done
+    s="$out"
+  fi
+  REPLY="$s"
+}
+
+function _macos_apps_usage() {
+  print -r -- "Usage: macos-apps <subcommand> [options] [args...]"
+  print -r -- ""
+  print -r -- "Manage, inspect, and launch default & installed macOS applications in Zsh."
+  print -r -- ""
+  print -r -- "Subcommands:"
+  print -r -- "  list [--default|--installed|--commands|--collisions|--all] [--json|--tsv]"
+  print -r -- "                     List discovered apps, active CLI commands, or skipped collisions"
+  print -r -- "  map [--zshrc|--sourceable|--json|--tsv|--write <file>]"
+  print -r -- "                     Inspect or export the non-default installed applications map"
+  print -r -- "  open [app] [args...]  Launch any default or installed app (interactive fzf picker if omitted)"
+  print -r -- "  dry-run <cmd|app> [args...]"
+  print -r -- "                     Print the exact resolved /usr/bin/open command without launching"
+  print -r -- "  which <cmd|app>    Show bundle path, category, URL support, and bound commands"
+  print -r -- "  reload             Re-scan macOS application directories and refresh CLI commands"
+  print -r -- "  compile            Compile plugin .zwc wordcode files for minimal startup latency"
+  print -r -- "  doctor             Verify plugin configuration, directories, and startup latency"
+  print -r -- "  version            Print version"
+  print -r -- "  help               Show this help message"
+}
+
+function macos-apps() {
+  emulate -L zsh
+  setopt extended_glob typeset_silent no_short_loops
+
+  local REPLY=""
+  local sub="${1:-help}"
+  (( $# > 0 )) && shift
+
+  case "$sub" in
+    -h|--help|help)
+      _macos_apps_usage
+      return 0
+      ;;
+    -V|--version|version)
+      print -r -- "zsh-macos-apps ${ZSH_MACOS_APPS_VERSION:-1.0.0}"
+      return 0
+      ;;
+    reload|refresh)
+      zmodload zsh/datetime 2>/dev/null || true
+      local t0="${EPOCHREALTIME:-0}"
+      _macos_apps_init
+      local t1="${EPOCHREALTIME:-0}"
+      local elapsed_str=""
+      if [[ "$t0" == [0-9]##(.[0-9]##|) && "$t1" == [0-9]##(.[0-9]##|) && "$t0" != "0" && "$t1" != "0" ]]; then
+        printf -v elapsed_str ' in %.2f ms' $(( (t1 - t0) * 1000.0 ))
+      fi
+      print -r -- "Reloaded zsh-macos-apps${elapsed_str}: ${#MACOS_DEFAULT_APPS} default, ${#MACOS_INSTALLED_APPS} installed, ${#MACOS_APPS} active commands."
+      return 0
+      ;;
+    compile)
+      if [[ -z "${ZSH_MACOS_APPS_DIR:-}" || ! -d "$ZSH_MACOS_APPS_DIR" ]]; then
+        print -u2 -r -- "macos-apps compile: plugin directory not found: ${ZSH_MACOS_APPS_DIR:-<unset>}"
+        return 1
+      fi
+      if [[ ! -w "$ZSH_MACOS_APPS_DIR" ]]; then
+        print -u2 -r -- "macos-apps compile: plugin directory is not writable: $ZSH_MACOS_APPS_DIR"
+        return 1
+      fi
+      local -i failed=0 compiled=0
+      local f
+      for f in \
+        "$ZSH_MACOS_APPS_DIR/macos-apps.zsh" \
+        "$ZSH_MACOS_APPS_DIR/zsh-macos-apps.plugin.zsh" \
+        "$ZSH_MACOS_APPS_DIR/init.zsh" \
+        "$ZSH_MACOS_APPS_DIR"/functions/*(.N) \
+        "$ZSH_MACOS_APPS_DIR"/completions/*(.N); do
+        [[ -f "$f" ]] || continue
+        [[ "$f" == *.zwc || "$f" == *.zwc.old ]] && continue
+        if [[ ! -w "${f:h}" ]]; then
+          print -u2 -r -- "macos-apps compile: directory not writable: ${f:h}"
+          (( failed++ ))
+          continue
+        fi
+        if zcompile -UR -- "${f}.zwc" "$f"; then
+          (( compiled++ ))
+        else
+          (( failed++ ))
+        fi
+      done
+      if (( failed > 0 || compiled == 0 )); then
+        print -u2 -r -- "macos-apps compile: failed to compile ${failed} file(s) in $ZSH_MACOS_APPS_DIR"
+        return 1
+      fi
+      print -r -- "Compiled ${compiled} Zsh wordcode (.zwc) file(s) in $ZSH_MACOS_APPS_DIR"
+      return 0
+      ;;
+    list|ls)
+      local scope="commands"
+      local fmt="table"
+      while (( $# > 0 )); do
+        case "$1" in
+          --default|-d)    scope="default" ;;
+          --installed|-i)  scope="installed" ;;
+          --commands|-c)   scope="commands" ;;
+          --collisions|-x) scope="collisions" ;;
+          --all|-a)        scope="all" ;;
+          --json)          fmt="json" ;;
+          --tsv)           fmt="tsv" ;;
+          -h|--help)       _macos_apps_usage; return 0 ;;
+          *)
+            print -u2 -r -- "macos-apps list: unknown option '$1'"
+            return 2
+            ;;
+        esac
+        shift
+      done
+
+      local -a rows_k=() rows_v=() rows_meta=()
+      local k
+      case "$scope" in
+        default)
+          for k in "${(@ko)MACOS_DEFAULT_APPS}"; do
+            rows_k+=("$k")
+            rows_v+=("${MACOS_DEFAULT_APPS[$k]}")
+            rows_meta+=("default")
+          done
+          ;;
+        installed)
+          for k in "${(@ko)MACOS_INSTALLED_APPS}"; do
+            rows_k+=("$k")
+            rows_v+=("${MACOS_INSTALLED_APPS[$k]}")
+            rows_meta+=("installed")
+          done
+          ;;
+        collisions)
+          for k in "${(@ko)MACOS_APPS_COLLISIONS}"; do
+            rows_k+=("$k")
+            rows_v+=("${MACOS_APPS_COLLISIONS[$k]}")
+            rows_meta+=("collision")
+          done
+          ;;
+        all)
+          for k in "${(@ko)MACOS_DEFAULT_APPS}"; do
+            rows_k+=("$k")
+            rows_v+=("${MACOS_DEFAULT_APPS[$k]}")
+            rows_meta+=("default")
+          done
+          for k in "${(@ko)MACOS_INSTALLED_APPS}"; do
+            rows_k+=("$k")
+            rows_v+=("${MACOS_INSTALLED_APPS[$k]}")
+            rows_meta+=("installed")
+          done
+          ;;
+        commands)
+          for k in "${(@ko)MACOS_APPS}"; do
+            rows_k+=("$k")
+            rows_v+=("${MACOS_APPS[$k]}")
+            rows_meta+=("${MACOS_APPS_SOURCE[$k]:-command}")
+          done
+          ;;
+      esac
+
+      local -i n=${#rows_k} i
+      if [[ "$fmt" == "json" ]]; then
+        print -r -- "["
+        local ek ev em comma
+        for (( i = 1; i <= n; i++ )); do
+          _macos_apps_json_escape "${rows_k[i]}"; ek="$REPLY"
+          _macos_apps_json_escape "${rows_v[i]}"; ev="$REPLY"
+          _macos_apps_json_escape "${rows_meta[i]}"; em="$REPLY"
+          comma=","
+          (( i == n )) && comma=""
+          print -r -- "  {\"key\":\"${ek}\",\"kind\":\"${em}\",\"target\":\"${ev}\"}${comma}"
+        done
+        print -r -- "]"
+        return 0
+      elif [[ "$fmt" == "tsv" ]]; then
+        for (( i = 1; i <= n; i++ )); do
+          print -r -- "${rows_k[i]}"$'\t'"${rows_meta[i]}"$'\t'"${rows_v[i]}"
+        done
+        return 0
+      else
+        if (( n == 0 )); then
+          if [[ "$scope" == "installed" && "${_MACOS_APPS_INSTALLED_MODE:-0}" == "0" ]]; then
+            print -u2 -r -- "No non-default installed apps mapped (set ZSH_MACOS_APPS_MAP_INSTALLED=1 in ~/.zshrc)."
+          else
+            print -r -- "(empty)"
+          fi
+          return 0
+        fi
+        for (( i = 1; i <= n; i++ )); do
+          printf "%-28s  %-10s  %s\n" "${rows_k[i]}" "[${rows_meta[i]}]" "${rows_v[i]}"
+        done
+        return 0
+      fi
+      ;;
+    map)
+      local fmt="sourceable"
+      local write_target=""
+      while (( $# > 0 )); do
+        case "$1" in
+          --zshrc)      fmt="zshrc" ;;
+          --sourceable) fmt="sourceable" ;;
+          --json)       fmt="json" ;;
+          --tsv)        fmt="tsv" ;;
+          --write)
+            shift
+            (( $# > 0 )) || { print -u2 "macos-apps map: --write requires a file path"; return 2; }
+            write_target="$1"
+            ;;
+          --write=*)
+            write_target="${1#--write=}"
+            [[ -n "$write_target" ]] || { print -u2 "macos-apps map: --write requires a file path"; return 2; }
+            ;;
+          -h|--help)
+            _macos_apps_usage
+            return 0
+            ;;
+          *)
+            print -u2 -r -- "macos-apps map: unknown option '$1'"
+            return 2
+            ;;
+        esac
+        shift
+      done
+
+      # If ZSH_MACOS_APPS_MAP_INSTALLED was off in the current shell, scan non-default apps ephemerally so `macos-apps map` always works!
+      local -A eff_map=()
+      local -A eff_names=()
+      if (( ${#MACOS_INSTALLED_APPS} > 0 )); then
+        eff_map=("${(@kv)MACOS_INSTALLED_APPS}")
+        eff_names=("${(@kv)MACOS_INSTALLED_APP_NAMES}")
+      else
+        local dir app real disp slug disambig
+        local -i dup_idx
+        local primary_style="kebab"
+        [[ "${(L)${ZSH_MACOS_APPS_SLUG_STYLE:-kebab}}" == "compact" ]] && primary_style="compact"
+        local -i has_exclude=${+ZSH_MACOS_APPS_EXCLUDE}
+        local -i custom_user_dirs=${+ZSH_MACOS_APPS_USER_DIRS}
+        local -A seen=()
+        for app in "${(@v)MACOS_DEFAULT_APPS}"; do
+          seen[$app]=1
+        done
+        for dir in "${_MACOS_APPS_EFFECTIVE_USER_DIRS[@]}"; do
+          [[ -d "$dir" ]] || continue
+          for app in "$dir"/*.app(N-/); do
+            real="${app:A}"
+            [[ "$real" == /System/* || "$real" == /Applications/Safari.app || -n ${seen[$real]+x} ]] && continue
+            if (( $+functions[_macos_apps_is_default_safari] )) && _macos_apps_is_default_safari "$app" "$real" "$dir" "$custom_user_dirs"; then
+              seen[$real]=1
+              continue
+            fi
+            disp="${app:t:r}"
+            _macos_apps_slugify "$disp" "$primary_style" || continue
+            slug="$REPLY"
+            (( has_exclude )) && _macos_apps_is_excluded "${app:t}" "$slug" && continue
+            seen[$real]=1
+            if [[ -z ${eff_map[$slug]+x} ]]; then
+              eff_map[$slug]="$real"
+              eff_names[$slug]="$disp"
+            else
+              dup_idx=2
+              while true; do
+                if [[ "$primary_style" == "compact" ]]; then
+                  disambig="${slug}${dup_idx}"
+                else
+                  disambig="${slug}-${dup_idx}"
+                fi
+                [[ -z ${eff_map[$disambig]+x} ]] && break
+                (( dup_idx++ ))
+              done
+              eff_map[$disambig]="$real"
+              eff_names[$disambig]="$disp"
+            fi
+          done
+        done
+      fi
+
+      if [[ -n "$write_target" ]]; then
+        local -A saved_map=("${(@kv)MACOS_INSTALLED_APPS}")
+        local -i write_rc=1
+        {
+          MACOS_INSTALLED_APPS=("${(@kv)eff_map}")
+          _macos_apps_write_map_file "$write_target"
+          write_rc=$?
+        } always {
+          MACOS_INSTALLED_APPS=("${(@kv)saved_map}")
+        }
+        if (( write_rc == 0 )); then
+          print -r -- "Wrote ${#eff_map} installed non-default macOS apps to $write_target"
+          return 0
+        else
+          print -u2 -r -- "macos-apps map: failed to write $write_target"
+          return 1
+        fi
+      fi
+
+      local -a keys=("${(@ko)eff_map}")
+      local k
+      case "$fmt" in
+        zshrc)
+          print -r -- "# ~/.zshrc configuration for non-default installed macOS applications:"
+          print -r -- "ZSH_MACOS_APPS_MAP_INSTALLED=1"
+          print -r -- "typeset -gA ZSH_MACOS_APPS_MAP=("
+          for k in "${keys[@]}"; do
+            printf "  %-30s %s\n" "${(qq)k}" "${(qq)${eff_names[$k]:-${eff_map[$k]:t:r}}}"
+          done
+          print -r -- ")"
+          ;;
+        sourceable)
+          print -r -- "typeset -gA MACOS_INSTALLED_APPS=("
+          for k in "${keys[@]}"; do
+            print -r -- "  [${(qq)k}]=${(qq)eff_map[$k]}"
+          done
+          print -r -- ")"
+          ;;
+        tsv)
+          for k in "${keys[@]}"; do
+            print -r -- "${k}"$'\t'"${eff_names[$k]:-${eff_map[$k]:t:r}}"$'\t'"${eff_map[$k]}"
+          done
+          ;;
+        json)
+          print -r -- "{"
+          local -i idx=0 total=${#keys}
+          local ek ev comma
+          for k in "${keys[@]}"; do
+            (( idx++ ))
+            _macos_apps_json_escape "$k"; ek="$REPLY"
+            _macos_apps_json_escape "${eff_map[$k]}"; ev="$REPLY"
+            comma=","
+            (( idx == total )) && comma=""
+            print -r -- "  \"${ek}\": \"${ev}\"${comma}"
+          done
+          print -r -- "}"
+          ;;
+      esac
+      return 0
+      ;;
+    open|run|launch)
+      if [[ "${1:-}" == (-h|--help) ]]; then
+        print -r -- "Usage: macos-apps open [app] [open-flags...] [files|URLs...] [--args ...]"
+        print -r -- "Launch any default or installed macOS application (interactive fzf picker if app omitted)."
+        return 0
+      fi
+      local target_spec="${1:-}"
+      if [[ -z "$target_spec" ]]; then
+        if (( $+commands[fzf] )); then
+          local -a picker_rows=()
+          local k row
+          for k in "${(@ko)MACOS_DEFAULT_APPS}"; do
+            printf -v row '%-28s [default]    %s' "$k" "${MACOS_DEFAULT_APPS[$k]}"
+            picker_rows+=("$row")
+          done
+          for k in "${(@ko)MACOS_INSTALLED_APPS}"; do
+            printf -v row '%-28s [installed]  %s' "$k" "${MACOS_INSTALLED_APPS[$k]}"
+            picker_rows+=("$row")
+          done
+          local picked
+          picked="$(printf '%s\n' "${picker_rows[@]}" | command fzf --reverse --prompt='macOS App > ')" || return 0
+          target_spec="${picked%%[[:space:]]*}"
+          [[ -n "$target_spec" ]] || return 0
+        else
+          print -u2 "Usage: macos-apps open <app> [args...]"
+          return 2
+        fi
+      else
+        shift
+      fi
+
+      local app_bundle=""
+      if [[ -n ${MACOS_APPS[$target_spec]+x} ]]; then
+        _macos_apps_dispatch "$target_spec" "$@"
+        return $?
+      elif _macos_apps_resolve_spec "$target_spec"; then
+        app_bundle="$REPLY"
+        _macos_apps_dispatch --app "macos-apps open ($target_spec)" "$app_bundle" "$@"
+        return $?
+      else
+        print -u2 -r -- "macos-apps open: application not found: $target_spec"
+        return 1
+      fi
+      ;;
+    dry-run)
+      if [[ "${1:-}" == (-h|--help) ]]; then
+        print -r -- "Usage: macos-apps dry-run <cmd|app> [open-flags...] [files|URLs...] [--args ...]"
+        print -r -- "Print the exact resolved /usr/bin/open invocation without launching."
+        return 0
+      fi
+      if (( $# == 0 )); then
+        print -u2 "Usage: macos-apps dry-run <cmd|app> [args...]"
+        return 2
+      fi
+      local target_spec="$1"
+      shift
+      ZSH_MACOS_APPS_DRY_RUN=1 macos-apps open "$target_spec" "$@"
+      return $?
+      ;;
+    which|info)
+      if [[ "${1:-}" == (-h|--help) ]]; then
+        print -r -- "Usage: macos-apps which <cmd|app>"
+        print -r -- "Show bundle path, category, HTTP/URL capability, and bound CLI commands."
+        return 0
+      fi
+      if (( $# == 0 )); then
+        print -u2 "Usage: macos-apps which <cmd|app>"
+        return 2
+      fi
+      local q="$1"
+      local resolved=""
+      if [[ -n ${MACOS_APPS[$q]+x} ]]; then
+        resolved="${MACOS_APPS[$q]}"
+      elif _macos_apps_resolve_spec "$q"; then
+        resolved="$REPLY"
+      else
+        print -u2 -r -- "macos-apps which: not found: $q"
+        return 1
+      fi
+
+      local category="installed"
+      local -i custom_user_dirs=${+ZSH_MACOS_APPS_USER_DIRS}
+      if [[ "$resolved" == /System/* || "$resolved" == /Applications/Safari.app || -n "${MACOS_DEFAULT_APPS[(re)$resolved]}" ]] || \
+         { (( $+functions[_macos_apps_is_default_safari] )) && _macos_apps_is_default_safari "$resolved" "$resolved" "" "$custom_user_dirs"; }; then
+        category="default"
+      fi
+      local http_cap="no"
+      _macos_apps_supports_http "$resolved" && http_cap="yes"
+
+      local -a cmds_for_app=()
+      local c
+      for c in "${(@ko)MACOS_APPS}"; do
+        [[ "${MACOS_APPS[$c]}" == "$resolved" ]] && cmds_for_app+=("$c")
+      done
+
+      print -r -- "Application: ${resolved:t:r}"
+      print -r -- "Bundle Path: $resolved"
+      print -r -- "Category:    $category"
+      print -r -- "HTTP/URLs:   $http_cap"
+      print -r -- "Commands:    ${(j:, :)cmds_for_app:-(none bound)}"
+      return 0
+      ;;
+    doctor)
+      zmodload zsh/datetime 2>/dev/null || true
+      local open_bin="${ZSH_MACOS_APPS_OPEN_BIN:-/usr/bin/open}"
+      local -i ok=1
+      print -r -- "zsh-macos-apps ${ZSH_MACOS_APPS_VERSION:-1.0.0} doctor"
+      if [[ -x "$open_bin" ]]; then
+        print -r -- "  [OK] open binary: $open_bin"
+      else
+        print -r -- "  [FAIL] open binary missing or not executable: $open_bin"
+        ok=0
+      fi
+      print -r -- "  [OK] plugin dir: ${ZSH_MACOS_APPS_DIR:-<unset>}"
+      if (( ${+precmd_functions} )) && (( ${precmd_functions[(Ie)_macos_apps_defer_precmd]} )); then
+        print -r -- "  [INFO] deferred init pending (ZSH_MACOS_APPS_DEFER_INIT=1; runs before first prompt)"
+      fi
+      print -r -- "  [OK] default macOS apps mapped: ${#MACOS_DEFAULT_APPS}"
+      print -r -- "  [OK] non-default installed apps mapped: ${#MACOS_INSTALLED_APPS} (ZSH_MACOS_APPS_MAP_INSTALLED=${_MACOS_APPS_INSTALLED_MODE:-0})"
+      print -r -- "  [OK] active CLI commands bound: ${#MACOS_APPS}"
+      print -r -- "  [OK] protected command collisions: ${#MACOS_APPS_COLLISIONS}"
+      if (( ${#MACOS_APPS_SKIPPED} > 0 )); then
+        local -a skipped_names=()
+        local sp
+        for sp in "${(@ko)MACOS_APPS_SKIPPED}"; do
+          skipped_names+=("${sp:t} (${MACOS_APPS_SKIPPED[$sp]})")
+        done
+        print -r -- "  [INFO] skipped unslugifiable/numeric bundles: ${#MACOS_APPS_SKIPPED} — ${(j:, :)skipped_names}"
+      else
+        print -r -- "  [OK] skipped unslugifiable/numeric bundles: 0"
+      fi
+      if [[ -n "${ZSH_MACOS_APPS_MAP_FILE:-}" ]]; then
+        if [[ -f "$ZSH_MACOS_APPS_MAP_FILE" && ! -L "$ZSH_MACOS_APPS_MAP_FILE" ]]; then
+          print -r -- "  [OK] persisted map file: $ZSH_MACOS_APPS_MAP_FILE"
+        elif [[ -L "$ZSH_MACOS_APPS_MAP_FILE" ]]; then
+          print -r -- "  [WARN] persisted map file is a symlink (refused by writer): $ZSH_MACOS_APPS_MAP_FILE"
+        elif [[ -d "$ZSH_MACOS_APPS_MAP_FILE" ]]; then
+          print -r -- "  [WARN] persisted map file is a directory (refused by writer): $ZSH_MACOS_APPS_MAP_FILE"
+        else
+          print -r -- "  [WARN] persisted map file not yet written: $ZSH_MACOS_APPS_MAP_FILE"
+        fi
+      fi
+      # Strictly read-only reload benchmark in an isolated subshell (never mutates live bindings or disk).
+      local t0="${EPOCHREALTIME:-0}"
+      ( ZSH_MACOS_APPS_MAP_FILE="" _macos_apps_init >/dev/null 2>&1 )
+      local t1="${EPOCHREALTIME:-0}"
+      if [[ "$t0" == [0-9]##(.[0-9]##|) && "$t1" == [0-9]##(.[0-9]##|) && "$t0" != "0" && "$t1" != "0" ]]; then
+        printf "  [OK] reload latency (isolated): %.2f ms\n" $(( (t1 - t0) * 1000.0 ))
+      fi
+      (( ok )) && return 0 || return 1
+      ;;
+    *)
+      print -u2 -r -- "macos-apps: unknown subcommand '$sub'"
+      _macos_apps_usage >&2
+      return 2
+      ;;
+  esac
+}
+
+macos-apps "$@"

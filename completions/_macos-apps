@@ -1,0 +1,99 @@
+#compdef macos-apps
+# Zsh tab completion for `macos-apps`.
+# SPDX-License-Identifier: MIT
+
+emulate -L zsh
+if (( ${+_comp_options} )); then
+  setopt local_options "${_comp_options[@]}"
+else
+  setopt local_options extended_glob null_glob rc_expand_param
+fi
+
+local curcontext="$curcontext" state line
+typeset -A opt_args
+
+local -a subcommands=(
+  'list:List discovered apps, bound CLI commands, or protected collisions'
+  'map:Inspect or export the non-default installed applications map'
+  'open:Launch any default or installed macOS application'
+  'dry-run:Print the resolved /usr/bin/open invocation without launching'
+  'which:Show bundle path, category, URL capability, and CLI commands'
+  'reload:Re-scan macOS application directories and refresh bindings'
+  'compile:Compile .zwc Zsh wordcode files'
+  'doctor:Check configuration, directories, and reload latency'
+  'version:Print plugin version'
+  'help:Show usage help'
+)
+
+if (( CURRENT == 2 )); then
+  _describe -t subcommands 'macos-apps subcommand' subcommands
+  return
+fi
+
+case "${words[2]}" in
+  list|ls)
+    shift words
+    (( CURRENT-- ))
+    _arguments -s -S \
+      '(-d --default)'{-d,--default}'[Show default OS-bundled macOS applications]' \
+      '(-i --installed)'{-i,--installed}'[Show non-default installed applications]' \
+      '(-c --commands)'{-c,--commands}'[Show bound CLI commands]' \
+      '(-x --collisions)'{-x,--collisions}'[Show protected command collisions]' \
+      '(-a --all)'{-a,--all}'[Show both default and installed applications]' \
+      '--json[Output RFC 8259 JSON]' \
+      '--tsv[Output tab-separated values]' \
+      '(-h --help)'{-h,--help}'[Show usage help]'
+    ;;
+  map)
+    shift words
+    (( CURRENT-- ))
+    _arguments -s -S \
+      '--zshrc[Emit ~/.zshrc ZSH_MACOS_APPS_MAP configuration snippet]' \
+      '--sourceable[Emit sourceable MACOS_INSTALLED_APPS Zsh associative array]' \
+      '--json[Output JSON object]' \
+      '--tsv[Output TSV rows]' \
+      '--write=[Write map file to path]:map file:_files' \
+      '(-h --help)'{-h,--help}'[Show usage help]'
+    ;;
+  open|run|launch|dry-run)
+    if (( CURRENT == 3 )); then
+      local -a app_specs=()
+      local k
+      for k in "${(@ko)MACOS_DEFAULT_APPS}"; do
+        app_specs+=("${k}:${MACOS_DEFAULT_APP_NAMES[$k]:-$k} (default)")
+      done
+      for k in "${(@ko)MACOS_INSTALLED_APPS}"; do
+        app_specs+=("${k}:${MACOS_INSTALLED_APP_NAMES[$k]:-$k} (installed)")
+      done
+      for k in "${(@ko)MACOS_APPS}"; do
+        if [[ -z ${MACOS_DEFAULT_APPS[$k]+x} && -z ${MACOS_INSTALLED_APPS[$k]+x} ]]; then
+          app_specs+=("${k}:${MACOS_APPS[$k]:t:r} (${MACOS_APPS_SOURCE[$k]:-alias})")
+        fi
+      done
+      _describe -t applications 'macOS application' app_specs
+    else
+      # Delegate flags, files, and URL completion for `<app>` to `_macos_apps_cmd`.
+      words=("${words[3]}" "${words[@]:3}")
+      (( CURRENT -= 2 ))
+      _macos_apps_cmd
+    fi
+    ;;
+  which|info)
+    if (( CURRENT == 3 )); then
+      local -a app_specs=()
+      local k
+      for k in "${(@ko)MACOS_DEFAULT_APPS}"; do
+        app_specs+=("${k}:${MACOS_DEFAULT_APP_NAMES[$k]:-$k} (default)")
+      done
+      for k in "${(@ko)MACOS_INSTALLED_APPS}"; do
+        app_specs+=("${k}:${MACOS_INSTALLED_APP_NAMES[$k]:-$k} (installed)")
+      done
+      for k in "${(@ko)MACOS_APPS}"; do
+        if [[ -z ${MACOS_DEFAULT_APPS[$k]+x} && -z ${MACOS_INSTALLED_APPS[$k]+x} ]]; then
+          app_specs+=("${k}:${MACOS_APPS[$k]:t:r}")
+        fi
+      done
+      _describe -t applications 'macOS application' app_specs
+    fi
+    ;;
+esac

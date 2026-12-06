@@ -1,0 +1,53 @@
+#autoload
+# Zsh tab completion for application commands bound by `zsh-macos-apps` (e.g. `safari`, `preview`).
+# SPDX-License-Identifier: MIT
+
+emulate -L zsh
+if (( ${+_comp_options} )); then
+  setopt local_options "${_comp_options[@]}"
+else
+  setopt local_options extended_glob null_glob rc_expand_param
+fi
+
+local curcontext="$curcontext" state line
+typeset -A opt_args
+
+local cmd_name="${words[1]:-}"
+local app_path="${MACOS_APPS[$cmd_name]:-}"
+if [[ -z "$app_path" && -n "$cmd_name" ]] && (( $+functions[_macos_apps_resolve_spec] )); then
+  local REPLY=""
+  _macos_apps_resolve_spec "$cmd_name" && app_path="$REPLY"
+fi
+
+local -a open_opts=(
+  '(-f)-f[Read input from standard input and open with application]'
+  '(-F --fresh)'{-F,--fresh}'[Open the application fresh without restoring windows]'
+  '(-W --wait-apps)'{-W,--wait-apps}'[Wait until the application exits]'
+  '(-R --reveal)'{-R,--reveal}'[Reveal file(s) in Finder instead of opening]'
+  '(-n --new)'{-n,--new}'[Open a new instance of the application]'
+  '(-g --background)'{-g,--background}'[Do not bring the application to the foreground]'
+  '(-j --hide)'{-j,--hide}'[Launch the application hidden]'
+  '(-h --header)'{-h,--header}'[Search header locations for matching header files]'
+  '-s+[Specify SDK name or version for header search]:SDK:'
+  '(-u --url)-u+[Open argument as a URL even if matching a local file]:URL:_urls'
+  '(-u --url)--url=[Open argument as a URL even if matching a local file]:URL:_urls'
+  '(-i --stdin)-i+[Connect stdin to path]:file:_files'
+  '(-i --stdin)--stdin=[Connect stdin to path]:file:_files'
+  '(-o --stdout)-o+[Connect stdout to path]:file:_files'
+  '(-o --stdout)--stdout=[Connect stdout to path]:file:_files'
+  '--stderr=[Connect stderr to path]:file:_files'
+  '--env=[Add environment variable (NAME=VALUE)]:env var:'
+  '--arch=[Launch with CPU architecture]:arch:(any arm64 x86_64)'
+  '(--print-cmd --dry-run-open)'{--print-cmd,--dry-run-open}'[Print resolved /usr/bin/open command without launching]'
+  '(: * -)--args[Pass all remaining arguments to application main()]:*:::app arg:_normal'
+)
+
+if [[ -n "$app_path" ]] && (( $+functions[_macos_apps_supports_http] )) && _macos_apps_supports_http "$app_path"; then
+  _arguments -s -S \
+    "${open_opts[@]}" \
+    '*:file or URL: _alternative "files:file:_files" "urls:URL:_urls"'
+else
+  _arguments -s -S \
+    "${open_opts[@]}" \
+    '*:file:_files'
+fi
