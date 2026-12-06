@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: MIT
+name: Feature Request
+description: Propose a new capability, CLI subcommand, configuration option, or packaging integration
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Subsystem
+      description: Which part of `zsh-macos-apps` would this enhancement touch?
+      options:
+        - "App Discovery & Search Directories"
+        - "URL Normalization & HTTP Detection"
+        - "Command Dispatch & open(1) Flags"
+        - "macos-apps CLI & Export Formats"
+        - "Zsh Plugin Standard / Completions / Package Managers"
+        - "Documentation"
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Workflow Gap
+      description: Describe the macOS / Zsh workflow or pain point this feature would solve.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed CLI / Config Semantics
+      description: Sketch the desired command behavior, `ZSH_MACOS_APPS_*` variable, `zstyle` key, or `macos-apps` subcommand flag.
+      placeholder: |
+        Example: `macos-apps ...` or `ZSH_MACOS_APPS_...=...`
+    validations:
+      required: true
+
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Startup Latency, Portability & Security Considerations (Optional)
+      description: Does this affect zero-fork startup, strict Zsh options (`nounset`/`ksh_arrays`/`no_function_argzero`), macOS 10.15-12 compatibility, or security boundaries?
+    validations:
+      required: false

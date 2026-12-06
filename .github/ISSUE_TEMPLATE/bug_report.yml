@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: MIT
+name: Bug Report
+description: Report a reproducible defect in zsh-macos-apps, CLI, completions, or installer
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report an issue in `zsh-macos-apps`!
+        **Security note:** Please do **not** report security vulnerabilities in public issues — use [GitHub Private Vulnerability Reporting](https://github.com/dstadulis/zsh-macos-apps/security/advisories/new) (see `SECURITY.md`), and redact any private paths or hostnames before submitting.
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected Area
+      description: Which subsystem does this bug involve?
+      options:
+        - "App Discovery & Classification (Default / Cryptex / Installed)"
+        - "URL Normalization & Bare-Domain Shorthand"
+        - "Command Dispatch & open(1) Flags"
+        - "Collision Protection & Fallback Prefixes"
+        - "macos-apps Management CLI"
+        - "Tab Completion (_macos-apps / _macos_apps_cmd)"
+        - "Zsh Plugin Standard / Zimfw / Installer / .zwc"
+        - "Documentation"
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal Reproduction Steps
+      description: Exact commands (using `--print-cmd` or `macos-apps dry-run`) and relevant `ZSH_MACOS_APPS_*` configuration snippet.
+      placeholder: |
+        1. Set `ZSH_MACOS_APPS_MAP_INSTALLED=1`
+        2. Run `safari --print-cmd example.com`
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_vs_actual
+    attributes:
+      label: Expected vs. Actual Behavior
+      description: What did you expect `zsh-macos-apps` to do, and what actually happened (including exit code and stderr output)?
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Output of version, doctor, and platform commands (with personal paths redacted).
+      placeholder: |
+        - Plugin version (`macos-apps version`): zsh-macos-apps 1.0.0
+        - Zsh version (`zsh --version`): zsh 5.9
+        - macOS / OS version (`sw_vers` or `uname -srm`): macOS 15.x / Darwin arm64
+        - Install method: Oh My Zsh / Zimfw / Zinit / Antidote / Sheldon / Homebrew / Nix / install.sh / manual source
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Pre-Submission Checks
+      options:
+        - label: I have redacted any personal paths, tokens, and private hostnames from the snippet above.
+          required: true
+        - label: I searched existing issues to avoid filing a duplicate.
+          required: true
