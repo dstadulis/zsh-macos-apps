@@ -1,0 +1,241 @@
+# SPDX-License-Identifier: MIT
+name: CI
+
+"on":
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  verify:
+    name: Zsh Matrix, PTY, Wordcode & Hygiene (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Install Zsh, UTF-8 locales & PyYAML (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh locales python3-yaml
+          sudo locale-gen en_US.UTF-8
+          sudo update-locale
+          zsh --version
+          locale -a | grep -Ei '^(C|en_US)\.(UTF-8|utf8)$'
+
+      - name: Verify Zsh & macOS toolchain (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          zsh --version
+          sw_vers
+          test -x /usr/bin/open
+          test -x /usr/bin/plutil
+
+      - name: Run per-file Zsh syntax & executable permission lint
+        run: make lint
+
+      - name: Run hermetic, PTY completion, Linux guard & macOS Cryptex test suite
+        run: make test
+
+      - name: Verify .zwc wordcode compilation & clean round-trip
+        run: |
+          make zcompile
+          for f in \
+            macos-apps.zsh.zwc \
+            zsh-macos-apps.plugin.zsh.zwc \
+            init.zsh.zwc \
+            functions/macos-apps.zwc \
+            completions/_macos-apps.zwc \
+            completions/_macos_apps_cmd.zwc; do
+            test -f "$f" || { echo "Missing compiled wordcode: $f" >&2; exit 1; }
+          done
+          make clean
+          test -z "$(find . -name '*.zwc*' -print -quit)"
+
+      - name: Run startup benchmark
+        run: make bench
+
+      - name: Audit repository hygiene (PII, links, LICENSE, SPDX, YAML)
+        run: |
+          python3 -B - <<'PY'
+          import pathlib
+          import re
+          import subprocess
+          import sys
+
+          root = pathlib.Path(".").resolve()
+          if (root / ".git").exists():
+              tracked_raw = subprocess.check_output(["git", "ls-files", "-z"])
+              tracked = [pathlib.Path(p.decode("utf-8")) for p in tracked_raw.split(b"\0") if p]
+          else:
+              tracked = sorted(
+                  p.relative_to(root)
+                  for p in root.rglob("*")
+                  if p.is_file() and ".git" not in p.parts
+              )
+
+          errors = []
+
+          # (a) Generic, non-fingerprinting OPSEC checks & forbidden build artifacts
+          users_re = re.compile(r"/" + "Users" + r"/[A-Za-z0-9._-]+")
+          home_re = re.compile(r"(?:^|[\s\"'(])/" + "home" + r"/[A-Za-z0-9._-]+")
+          file_uri_re = re.compile(r"file:" + r"///[^\s\"')`<>]+")
+          email_re = re.compile(r"\b[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)\b")
+          allowed_email_domains = {"users.noreply.github.com", "example.com", "example.org", "example.net"}
+          owner_ph_re = re.compile(r"<" + r"owner>", re.IGNORECASE)
+
+          for tp in tracked:
+              if tp.name == ".DS_Store" or tp.suffix == ".zwc" or tp.name.endswith(".zwc.old"):
+                  errors.append(f"{tp}: forbidden tracked artifact")
+                  continue
+              if not tp.is_file():
+                  continue
+              try:
+                  text = tp.read_text(encoding="utf-8")
+              except UnicodeDecodeError:
+                  continue
+
+              for m in users_re.finditer(text):
+                  start = m.start()
+                  prefix = text[max(0, start - 10) : start]
+                  if tp.as_posix() == "tests/run_tests.zsh" and prefix.endswith("$MOCK_ROOT") and m.group(0) == "/" + "Users" + "/tester":
+                      continue
+                  line_no = text[:start].count("\n") + 1
+                  errors.append(f"{tp}:{line_no}: leaked local user path: {m.group(0)!r}")
+
+              for m in home_re.finditer(text):
+                  line_no = text[: m.start()].count("\n") + 1
+                  errors.append(f"{tp}:{line_no}: leaked local home path: {m.group(0).strip()!r}")
+
+              for m in file_uri_re.finditer(text):
+                  line_no = text[: m.start()].count("\n") + 1
+                  errors.append(f"{tp}:{line_no}: forbidden local file:// URI: {m.group(0)!r}")
+
+              for m in email_re.finditer(text):
+                  domain = m.group(1).lower()
+                  if domain in allowed_email_domains:
+                      continue
+                  line_no = text[: m.start()].count("\n") + 1
+                  errors.append(f"{tp}:{line_no}: unexpected raw email address: {m.group(0)!r}")
+
+              m_owner = owner_ph_re.search(text)
+              if m_owner:
+                  line_no = text[: m_owner.start()].count("\n") + 1
+                  errors.append(f"{tp}:{line_no}: unfilled owner placeholder: {m_owner.group(0)!r}")
+
+          # (b) All relative Markdown links resolve and zero file:// links exist
+          fenced_re = re.compile(r"```.*?```", re.DOTALL)
+          inline_code_re = re.compile(r"`[^`\n]+`")
+          md_link_re = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+          md_files = [p for p in tracked if p.suffix.lower() == ".md"]
+          for mp in md_files:
+              if not mp.is_file():
+                  continue
+              cleaned = fenced_re.sub("", mp.read_text(encoding="utf-8"))
+              cleaned = inline_code_re.sub("", cleaned)
+              for m in md_link_re.finditer(cleaned):
+                  raw_ref = m.group(1).strip().split()[0].strip("<>")
+                  if raw_ref.startswith("file:"):
+                      errors.append(f"{mp}: forbidden file:// link: {raw_ref}")
+                      continue
+                  if raw_ref.startswith(("http://", "https://", "mailto:", "#")):
+                      continue
+                  rel_path = raw_ref.split("#", 1)[0].split("?", 1)[0]
+                  if not rel_path:
+                      continue
+                  resolved = (mp.parent / rel_path).resolve()
+                  if not resolved.exists():
+                      errors.append(f"{mp}: broken relative link -> {raw_ref}")
+
+          # (c) LICENSE contains a non-empty copyright holder
+          lic_path = pathlib.Path("LICENSE")
+          if not lic_path.is_file():
+              errors.append("LICENSE: missing file")
+          else:
+              lic_text = lic_path.read_text(encoding="utf-8")
+              m_lic = re.search(r"(?m)^Copyright \(c\)\s+\d{4}(?:-\d{4})?\s+(.+?)\s*$", lic_text)
+              if not m_lic or not m_lic.group(1).strip() or "<" in m_lic.group(1):
+                  errors.append("LICENSE: missing or invalid copyright holder")
+
+          # (d) SPDX headers on all scripts and configs
+          spdx_targets = [
+              p
+              for p in tracked
+              if (
+                  p.suffix in {".zsh", ".sh", ".yml", ".yaml"}
+                  or p.name in {"Makefile", ".editorconfig", ".gitignore", ".gitattributes"}
+                  or (len(p.parts) >= 2 and p.parts[0] in {"functions", "completions"})
+              )
+          ]
+          for sp in spdx_targets:
+              if not sp.is_file():
+                  continue
+              head_lines = sp.read_text(encoding="utf-8").splitlines()[:10]
+              if not any("SPDX-License-Identifier: MIT" in ln for ln in head_lines):
+                  errors.append(f"{sp}: missing SPDX-License-Identifier: MIT header")
+
+          # (e) Valid YAML on all .github/**/*.yml / *.yaml files
+          yml_files = sorted(
+              list(pathlib.Path(".github").rglob("*.yml"))
+              + list(pathlib.Path(".github").rglob("*.yaml"))
+          )
+          if not yml_files:
+              errors.append(".github: no YAML files found")
+          else:
+              try:
+                  import yaml  # type: ignore
+
+                  for yp in yml_files:
+                      doc = yaml.safe_load(yp.read_text(encoding="utf-8"))
+                      if not isinstance(doc, dict) or not doc:
+                          errors.append(f"{yp}: invalid or empty YAML mapping")
+              except ImportError:
+                  for yp in yml_files:
+                      res = subprocess.run(
+                          [
+                              "/usr/bin/ruby",
+                              "-ryaml",
+                              "-e",
+                              "d = YAML.safe_load(File.read(ARGV[0])); abort('bad yaml') unless d.is_a?(Hash) && !d.empty?",
+                              str(yp),
+                          ],
+                          capture_output=True,
+                          text=True,
+                      )
+                      if res.returncode != 0:
+                          errors.append(f"{yp}: YAML parse error: {res.stderr.strip()}")
+
+          if errors:
+              sys.exit("Repository hygiene check failed:\n" + "\n".join(errors))
+          print(
+              f"Hygiene OK: {len(tracked)} tracked file(s), {len(md_files)} Markdown file(s), "
+              f"{len(spdx_targets)} SPDX-checked file(s), {len(yml_files)} .github YAML file(s)."
+          )
+          PY
+
+      - name: Ensure working tree stays clean
+        run: test -z "$(git status --porcelain)"
