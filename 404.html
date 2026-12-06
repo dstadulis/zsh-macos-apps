@@ -1,0 +1,94 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en" data-mode="white">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>404 — Route Not Found | zsh-macos-apps</title>
+  <meta name="description" content="Page not found on zsh-macos-apps. Return to the interactive dispatch simulator and ~/.zshrc configurator.">
+  <meta name="theme-color" content="#000000">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <script>
+    try {
+      var savedMode = localStorage.getItem("zsh-macos-apps-mode");
+      if (savedMode === "white" || savedMode === "amber" || savedMode === "green" || savedMode === "paper") {
+        document.documentElement.setAttribute("data-mode", savedMode);
+      }
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top-bar">
+    <div class="top-bar__inner">
+      <a class="brand" href="index.html" aria-label="zsh-macos-apps home">
+        <span class="brand__mark">%&gt;</span>
+        <span>zsh-macos-apps</span>
+        <span class="brand__ver">v1.0.0</span>
+      </a>
+      <div class="top-controls">
+        <a class="z-btn z-btn--sm" href="index.html">manifest.md</a>
+        <a class="z-btn z-btn--sm z-btn--invert" href="https://github.com/dstadulis/zsh-macos-apps" target="_blank" rel="noopener noreferrer">github &#8599;</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="workspace">
+    <section class="z-win" data-focused="true" aria-labelledby="err-heading">
+      <header class="z-titlebar">
+        <span class="z-titlebar__left">
+          <span>404.err</span>
+          <span>&mdash;</span>
+          <span>route not found</span>
+        </span>
+        <span class="z-titlebar__right">
+          <span class="z-titlebar__meta">HTTP 404 &middot; EXIT 127</span>
+          <span class="z-glyphs" aria-hidden="true">
+            <span class="z-glyph-shade"></span>
+            <span class="z-glyph-box"></span>
+          </span>
+        </span>
+      </header>
+
+      <div class="z-client">
+        <p class="hero-eyebrow">HTTP 404 &middot; COMMAND OR ROUTE NOT FOUND</p>
+        <h1 id="err-heading" class="hero-title">zsh: no such route or .app bundle.</h1>
+        <p class="hero-lead">
+          The requested path does not exist in this static showcase. Return to the live
+          <code>zsh-macos-apps</code> workstation to test the dispatch simulator, inspect alias
+          failure traces, or generate your <code>~/.zshrc</code> configuration.
+        </p>
+
+        <div class="trace-box">
+          <pre><code>% macos-apps which missing-route
+macos-apps which: not found: missing-route
+# exit 127 — zero host processes spawned</code></pre>
+        </div>
+
+        <div class="z-btn-row" style="margin-top: 14px;">
+          <a class="z-btn z-btn--invert" href="index.html">&#9656; return to manifest.md</a>
+          <a class="z-btn" href="index.html#dispatch">open dispatch simulator</a>
+          <a class="z-btn" href="https://github.com/dstadulis/zsh-macos-apps" target="_blank" rel="noopener noreferrer">view source on github &#8599;</a>
+        </div>
+      </div>
+
+      <footer class="z-status">
+        <span>STATUS: 404 NOT FOUND &middot; 1BPP MINIMAL WORKSTATION</span>
+        <span>ZERO TRACKING &middot; ZERO CDN</span>
+      </footer>
+    </section>
+  </main>
+
+  <footer class="z-dock" aria-label="Workstation status dock">
+    <div class="z-dock__bar">
+      <span>zsh-macos-apps v1.0.0 &middot; 1bpp minimal workstation &middot; zero tracking &middot; zero cdn</span>
+      <div class="z-dock__links">
+        <a href="index.html">home</a>
+        <a href="https://github.com/dstadulis/zsh-macos-apps" target="_blank" rel="noopener noreferrer">repo</a>
+        <a href="https://github.com/dstadulis/zsh-macos-apps/blob/main/README.md" target="_blank" rel="noopener noreferrer">readme</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

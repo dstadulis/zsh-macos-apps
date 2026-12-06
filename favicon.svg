@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: MIT -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" shape-rendering="crispEdges" role="img" aria-label="zsh-macos-apps 1bpp icon">
+  <rect x="0" y="0" width="64" height="64" fill="#000000"/>
+  <rect x="3" y="3" width="58" height="58" fill="none" stroke="#ffffff" stroke-width="2"/>
+  <rect x="4" y="4" width="56" height="12" fill="#ffffff"/>
+  <rect x="48" y="7" width="6" height="6" fill="none" stroke="#000000" stroke-width="2"/>
+  <rect x="8" y="8" width="14" height="4" fill="#000000"/>
+  <path d="M12 26h8l4 4-4 4h-8v-2h7l2-2-2-2h-7z" fill="#ffffff"/>
+  <path d="M12 40l10 7-10 7v-4l5-3-5-3z" fill="#ffffff"/>
+  <rect x="28" y="26" width="24" height="4" fill="#ffffff"/>
+  <rect x="28" y="34" width="16" height="4" fill="#ffffff"/>
+  <rect x="28" y="48" width="24" height="4" fill="#ffffff"/>
+</svg>

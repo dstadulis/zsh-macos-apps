@@ -1,0 +1,858 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en" data-mode="white">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>zsh-macos-apps — Zero-Fork macOS Application CLI &amp; Mapper for Zsh</title>
+  <meta name="description" content="Zero-fork macOS application CLI and installed-app mapper for Zsh. Launch default and installed .app bundles directly from your prompt, normalize bare URLs cleanly, protect POSIX/OMZ/Homebrew collisions, and stop configuring shell configuration.">
+  <link rel="canonical" href="https://dstadulis.github.io/zsh-macos-apps/">
+  <meta name="theme-color" content="#000000">
+  <meta property="og:title" content="zsh-macos-apps — Zero-Fork macOS Application CLI &amp; Mapper for Zsh">
+  <meta property="og:description" content="Zero-fork macOS application CLI and installed-app mapper for Zsh. Interactive dispatch simulator, side-by-side alias failure traces, and ~/.zshrc configurator.">
+  <meta property="og:url" content="https://dstadulis.github.io/zsh-macos-apps/">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="zsh-macos-apps — Zero-Fork macOS Application CLI &amp; Mapper for Zsh">
+  <meta name="twitter:description" content="Zero-fork macOS application CLI and installed-app mapper for Zsh. Interactive dispatch simulator and ~/.zshrc configurator.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <script>
+    try {
+      var savedMode = localStorage.getItem("zsh-macos-apps-mode");
+      if (savedMode === "white" || savedMode === "amber" || savedMode === "green" || savedMode === "paper") {
+        document.documentElement.setAttribute("data-mode", savedMode);
+      }
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to interactive workstation</a>
+
+  <header class="top-bar">
+    <div class="top-bar__inner">
+      <a class="brand" href="#manifest" aria-label="zsh-macos-apps home">
+        <span class="brand__mark">%&gt;</span>
+        <span>zsh-macos-apps</span>
+        <span class="brand__ver">v1.0.0</span>
+      </a>
+
+      <nav class="top-nav" aria-label="Workstation windows">
+        <a href="#dispatch">dispatch.zsh</a>
+        <a href="#aliases">aliases.diff</a>
+        <a href="#config">zshrc.cfg</a>
+        <a href="#audit">audit.sec</a>
+        <a href="#install">install.sh</a>
+      </nav>
+
+      <div class="top-controls">
+        <div class="phosphor-group" role="group" aria-label="1bpp Phosphor polarity">
+          <span class="phosphor-label">CRT</span>
+          <button type="button" class="z-btn z-btn--sm" data-set-mode="white" aria-pressed="true">White</button>
+          <button type="button" class="z-btn z-btn--sm" data-set-mode="amber" aria-pressed="false">Amber</button>
+          <button type="button" class="z-btn z-btn--sm" data-set-mode="green" aria-pressed="false">Green</button>
+          <button type="button" class="z-btn z-btn--sm" data-set-mode="paper" aria-pressed="false">Paper</button>
+        </div>
+        <a class="z-btn z-btn--sm z-btn--invert" href="https://github.com/dstadulis/zsh-macos-apps" target="_blank" rel="noopener noreferrer">github &#8599;</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="workspace">
+    <!-- ==================================================================
+         WINDOW 01: HERO / MANIFEST (Focused by default — Bitwise-NOT bar)
+         ================================================================== -->
+    <section id="manifest" class="z-win" data-focused="true" aria-labelledby="hero-heading">
+      <header class="z-titlebar" data-win-bar>
+        <span class="z-titlebar__left">
+          <span>manifest.md</span>
+          <span>&mdash;</span>
+          <span>zsh-macos-apps</span>
+        </span>
+        <span class="z-titlebar__right">
+          <span class="z-titlebar__meta">1BPP &middot; 0 FORKS</span>
+          <span class="z-glyphs" aria-hidden="true">
+            <span class="z-glyph-shade"></span>
+            <span class="z-glyph-box"></span>
+          </span>
+        </span>
+      </header>
+
+      <div class="z-client">
+        <div class="hero-grid">
+          <div>
+            <p class="hero-eyebrow">ZSH 5.8+ &middot; MACOS 10.15&ndash;CURRENT &middot; PURE IN-PROCESS ZSH &middot; ZERO FORKS</p>
+            <h1 id="hero-heading" class="hero-title">Stop configuring shell configuration.</h1>
+            <p class="hero-motif">Configuring shell configuration &mdash; stay focused on more productive tasks.</p>
+            <p class="hero-lead">
+              You did not adopt Zsh to babysit forty hand-typed <code>alias safari='open -a Safari'</code> hacks,
+              debug why <code>example.com</code> &ldquo;does not exist,&rdquo; or quietly nuke <code>/usr/bin/mail</code>
+              at 2&nbsp;a.m. <strong><code>zsh-macos-apps</code></strong> discovers OS-bundled macOS apps on load &mdash;
+              and optionally indexes your installed <code>.app</code> bundles into <code>$MACOS_INSTALLED_APPS</code> &mdash;
+              in pure in-process Zsh with <code>0</code> startup forks, <code>0</code> <code>eval</code> calls, and
+              <code>0</code> stdout. Type <code>safari example.com</code>, then go build something that matters.
+            </p>
+            <div class="z-btn-row">
+              <a class="z-btn z-btn--invert" href="#dispatch">&#9656; launch dispatch simulator</a>
+              <a class="z-btn" href="#config">generate ~/.zshrc</a>
+              <a class="z-btn" href="#aliases">why aliases fail</a>
+              <a class="z-btn" href="#install">install</a>
+            </div>
+          </div>
+
+          <aside class="hero-panel" aria-label="Architecture schematic and verified metrics">
+            <div class="hero-diagram-stage">
+              <div class="hero-diagram-card">
+                <svg class="hero-diagram-svg" viewBox="0 0 420 162" role="img" aria-label="Pipeline diagram: zsh prompt to 5-layer collision guard to URL and flag normalizer to /usr/bin/open argv">
+                  <defs>
+                    <pattern id="hero-hatch" width="4" height="4" patternUnits="userSpaceOnUse">
+                      <path d="M0,4 L4,0 M-1,1 L1,-1 M3,5 L5,3" stroke="currentColor" stroke-width="1"/>
+                    </pattern>
+                  </defs>
+                  <!-- Input node -->
+                  <rect x="6" y="10" width="192" height="38" fill="none" stroke="currentColor" stroke-width="1"/>
+                  <text x="15" y="25" fill="currentColor" font-family="ui-monospace, monospace" font-size="9.5">01 PROMPT (noglob)</text>
+                  <text x="15" y="40" fill="currentColor" font-family="ui-monospace, monospace" font-size="9.5">% safari -g example.com</text>
+
+                  <!-- Connector arrow -->
+                  <line x1="198" y1="29" x2="218" y2="29" stroke="currentColor" stroke-width="1"/>
+                  <polygon points="218,25 226,29 218,33" fill="currentColor"/>
+
+                  <!-- 5-Layer Collision Guard -->
+                  <rect x="226" y="10" width="188" height="38" fill="none" stroke="currentColor" stroke-width="1"/>
+                  <text x="235" y="25" fill="currentColor" font-family="ui-monospace, monospace" font-size="9.5">02 5-LAYER GUARD (:A)</text>
+                  <text x="235" y="40" fill="currentColor" font-family="ui-monospace, monospace" font-size="9.5">rw|bi|al|fn|cmd -&gt; MAP</text>
+
+                  <!-- Down arrow -->
+                  <line x1="320" y1="48" x2="320" y2="66" stroke="currentColor" stroke-width="1"/>
+                  <polygon points="316,66 324,66 320,72" fill="currentColor"/>
+
+                  <!-- Hatched Dispatch Engine -->
+                  <rect x="220" y="72" width="194" height="36" fill="url(#hero-hatch)" stroke="currentColor" stroke-width="1"/>
+                  <rect x="230" y="79" width="174" height="22" fill="var(--ak-ground)" stroke="currentColor" stroke-width="1"/>
+                  <text x="240" y="93.5" fill="currentColor" font-family="ui-monospace, monospace" font-size="9.5">03 URL + FLAG ENGINE</text>
+
+                  <!-- Left arrow -->
+                  <line x1="220" y1="90" x2="202" y2="90" stroke="currentColor" stroke-width="1"/>
+                  <polygon points="202,86 194,90 202,94" fill="currentColor"/>
+
+                  <!-- Safety Shield -->
+                  <rect x="6" y="72" width="188" height="36" fill="none" stroke="currentColor" stroke-width="1"/>
+                  <text x="15" y="87" fill="currentColor" font-family="ui-monospace, monospace" font-size="9.5">no_bare_glob_qual</text>
+                  <text x="15" y="101" fill="currentColor" font-family="ui-monospace, monospace" font-size="9.5">0 forks | 0 eval</text>
+
+                  <!-- Down arrow to final argv -->
+                  <line x1="100" y1="108" x2="100" y2="120" stroke="currentColor" stroke-width="1"/>
+                  <polygon points="96,120 104,120 100,126" fill="currentColor"/>
+
+                  <!-- Output node -->
+                  <rect x="6" y="126" width="408" height="28" fill="currentColor"/>
+                  <text x="16" y="143.5" fill="var(--ak-ground)" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700">/usr/bin/open -g -a .../Safari.app https://example.com</text>
+                </svg>
+              </div>
+            </div>
+
+            <div class="telemetry-grid">
+              <div class="telemetry-cell">
+                <div class="telemetry-val">0 forks</div>
+                <div class="telemetry-key">Startup fork(2) &amp; eval</div>
+              </div>
+              <div class="telemetry-cell">
+                <div class="telemetry-val">&lt;15 ms</div>
+                <div class="telemetry-key">Typical cold load (zero-fork scan)</div>
+              </div>
+              <div class="telemetry-cell">
+                <div class="telemetry-val">0600</div>
+                <div class="telemetry-key">Atomic sysopen persistence</div>
+              </div>
+              <div class="telemetry-cell">
+                <div class="telemetry-val">180+ tests</div>
+                <div class="telemetry-key">Hermetic, security &amp; PTY suite</div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <footer class="z-status">
+        <span>STATUS: READY &middot; ZERO STDOUT ON LOAD &middot; P10K INSTANT-PROMPT SAFE</span>
+        <span>COMPAUDIT CLEAN &middot; NON-DARWIN NO-OP</span>
+      </footer>
+    </section>
+
+    <!-- ==================================================================
+         WINDOW 02: LIVE ZSH DISPATCH SIMULATOR (dispatch.zsh)
+         ================================================================== -->
+    <section id="dispatch" class="z-win" data-focused="false" aria-labelledby="dispatch-heading">
+      <header class="z-titlebar" data-win-bar>
+        <span class="z-titlebar__left">
+          <span>dispatch.zsh</span>
+          <span>&mdash;</span>
+          <span>live resolution pipeline simulator</span>
+        </span>
+        <span class="z-titlebar__right">
+          <span class="z-titlebar__meta">1:1 MACOS-APPS.ZSH</span>
+          <span class="z-glyphs" aria-hidden="true">
+            <span class="z-glyph-shade"></span>
+            <span class="z-glyph-box"></span>
+          </span>
+        </span>
+      </header>
+
+      <div class="z-client">
+        <div class="sec-head">
+          <h2 id="dispatch-heading">Live Zsh Dispatch Simulator</h2>
+          <p class="sec-sass">&ldquo;Type a command or click a vector. Zero GUI windows harmed in this browser.&rdquo;</p>
+        </div>
+
+        <div class="sim-mode-bar">
+          <div>
+            <strong>Simulated Shell State:</strong>
+            <code>OSTYPE=darwin24</code>
+            <code>ZSH_MACOS_APPS_NOGLOB=<span id="sim-noglob-badge">browsers</span></code>
+            <code>ZSH_MACOS_APPS_MAP_INSTALLED=<span id="sim-mapmode-badge">1</span></code>
+          </div>
+          <div class="z-btn-row" role="group" aria-label="Simulator MAP_INSTALLED mode">
+            <button type="button" class="z-btn z-btn--sm" data-sim-mode="1" aria-pressed="true">MAP=1</button>
+            <button type="button" class="z-btn z-btn--sm" data-sim-mode="map-only" aria-pressed="false">map-only</button>
+            <button type="button" class="z-btn z-btn--sm" data-sim-mode="0" aria-pressed="false">MAP=0</button>
+          </div>
+        </div>
+
+        <div class="chip-groups" aria-label="Curated command scenarios">
+          <div class="chip-row">
+            <span class="chip-row__label">Browsers &amp; URLs</span>
+            <div class="z-btn-row">
+              <button type="button" class="z-btn z-btn--chip" data-cmd="safari example.com" aria-pressed="true">safari example.com</button>
+              <button type="button" class="z-btn z-btn--chip" data-cmd="safari localhost:3000" aria-pressed="false">safari localhost:3000</button>
+              <button type="button" class="z-btn z-btn--chip" data-cmd="safari :5173" aria-pressed="false">safari :5173</button>
+              <button type="button" class="z-btn z-btn--chip" data-cmd="safari -g example.com/search?q=zsh" aria-pressed="false">safari -g example.com/search?q=zsh</button>
+              <button type="button" class="z-btn z-btn--chip" data-cmd="safari -u example.com" aria-pressed="false">safari -u example.com</button>
+              <button type="button" class="z-btn z-btn--chip" data-cmd="chrome example.com" aria-pressed="false">chrome example.com</button>
+            </div>
+          </div>
+
+          <div class="chip-row">
+            <span class="chip-row__label">OS Apps &amp; Flags</span>
+            <div class="z-btn-row">
+              <button type="button" class="z-btn z-btn--chip" data-cmd="preview paper.pdf" aria-pressed="false">preview paper.pdf</button>
+              <button type="button" class="z-btn z-btn--chip" data-cmd="textedit notes.md" aria-pressed="false">textedit notes.md</button>
+              <button type="button" class="z-btn z-btn--chip" data-cmd="finder -R ." aria-pressed="false">finder -R .</button>
+              <button type="button" class="z-btn z-btn--chip" data-cmd="system-settings" aria-pressed="false">system-settings</button>
+            </div>
+          </div>
+
+          <div class="chip-row">
+            <span class="chip-row__label">Collisions &amp; Sec</span>
+            <div class="z-btn-row">
+              <button type="button" class="z-btn z-btn--chip" data-cmd="mail" aria-pressed="false">mail</button>
+              <button type="button" class="z-btn z-btn--chip" data-cmd="app-mail" aria-pressed="false">app-mail</button>
+              <button type="button" class="z-btn z-btn--chip" data-cmd="safari --print-cmd '*(e:echo pwned:)'" aria-pressed="false">safari --print-cmd '*(e:echo pwned:)'</button>
+            </div>
+          </div>
+
+          <div class="chip-row">
+            <span class="chip-row__label">Management CLI</span>
+            <div class="z-btn-row">
+              <button type="button" class="z-btn z-btn--chip" data-cmd="macos-apps map" aria-pressed="false">macos-apps map</button>
+              <button type="button" class="z-btn z-btn--chip" data-cmd="macos-apps map --zshrc" aria-pressed="false">macos-apps map --zshrc</button>
+              <button type="button" class="z-btn z-btn--chip" data-cmd="macos-apps list --collisions" aria-pressed="false">macos-apps list --collisions</button>
+              <button type="button" class="z-btn z-btn--chip" data-cmd="macos-apps doctor" aria-pressed="false">macos-apps doctor</button>
+            </div>
+          </div>
+        </div>
+
+        <form id="sim-form" class="prompt-form" autocomplete="off">
+          <label for="sim-input" class="sr-only">Enter a Zsh command to simulate</label>
+          <span class="prompt-sigil" aria-hidden="true">zsh %</span>
+          <input id="sim-input" class="prompt-input" type="text" value="safari example.com" spellcheck="false" placeholder="type a command, e.g. safari nas:5000">
+          <button type="submit" class="z-btn z-btn--invert">run</button>
+          <button type="button" id="sim-clear" class="z-btn">reset</button>
+        </form>
+
+        <div class="pipeline-grid" aria-live="polite">
+          <article class="stage-card">
+            <div class="stage-card__head">
+              <span>01 &middot; 5-Layer Collision Guard</span>
+              <span id="stage1-badge" class="tag">CLEAN</span>
+            </div>
+            <div id="stage1-layers" class="layer-strip" aria-label="Five Zsh command layers"></div>
+            <ul id="stage1-list" class="stage-list"></ul>
+          </article>
+
+          <article class="stage-card">
+            <div class="stage-card__head">
+              <span>02 &middot; Cryptex / Map Lookup</span>
+              <span id="stage2-badge" class="tag">DEFAULT</span>
+            </div>
+            <ul id="stage2-list" class="stage-list"></ul>
+          </article>
+
+          <article class="stage-card">
+            <div class="stage-card__head">
+              <span>03 &middot; URL, Glob &amp; Flag Engine</span>
+              <span id="stage3-badge" class="tag">NOGLOB</span>
+            </div>
+            <ul id="stage3-list" class="stage-list"></ul>
+          </article>
+        </div>
+
+        <div class="output-panel">
+          <div class="output-panel__head">
+            <span>04 &middot; Resolved Dispatch / Output</span>
+            <div class="z-btn-row">
+              <span id="sim-exit-badge" class="tag tag--inv">EXIT 0</span>
+              <button type="button" id="sim-copy" class="z-btn z-btn--sm">copy</button>
+            </div>
+          </div>
+          <div class="output-panel__body">
+            <div id="sim-argv-row" class="argv-row" aria-label="Resolved argv tokens"></div>
+            <div class="sim-terminal">
+              <pre><code id="sim-stdout"></code></pre>
+            </div>
+            <div id="sim-note" class="sim-note"></div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="z-status">
+        <span>HISTORY: UP/DOWN ARROWS &middot; TRY ALSO: safari nas:5000, safari [::1]:8080, safari -e foo.txt, macos-apps which safari</span>
+        <span>0 HOST PROCESSES SPAWNED</span>
+      </footer>
+    </section>
+
+    <!-- ==================================================================
+         WINDOW 03: WHY NAIVE ALIASES BREAK (aliases.diff)
+         ================================================================== -->
+    <section id="aliases" class="z-win" data-focused="false" aria-labelledby="aliases-heading">
+      <header class="z-titlebar" data-win-bar>
+        <span class="z-titlebar__left">
+          <span>aliases.diff</span>
+          <span>&mdash;</span>
+          <span>why naive alias hacks collapse</span>
+        </span>
+        <span class="z-titlebar__right">
+          <span class="z-titlebar__meta">4 FAILURE MODES</span>
+          <span class="z-glyphs" aria-hidden="true">
+            <span class="z-glyph-shade"></span>
+            <span class="z-glyph-box"></span>
+          </span>
+        </span>
+      </header>
+
+      <div class="z-client">
+        <div class="sec-head">
+          <h2 id="aliases-heading">Why Naive <code>alias safari='open -a Safari'</code> Fails</h2>
+          <p class="sec-sass">&ldquo;Writing one-line aliases feels clever for 30 seconds. Then /usr/bin/open speaks.&rdquo;</p>
+        </div>
+
+        <div class="z-btn-row" role="group" aria-label="Alias failure trace selector">
+          <button type="button" class="z-btn" data-diff-case="bare-domain" aria-pressed="true">01 bare domain crash</button>
+          <button type="button" class="z-btn" data-diff-case="url-glob" aria-pressed="false">02 unquoted ? / ipv6 glob</button>
+          <button type="button" class="z-btn" data-diff-case="collisions" aria-pressed="false">03 /usr/bin/mail &amp; omz music</button>
+          <button type="button" class="z-btn" data-diff-case="cryptex" aria-pressed="false">04 cryptex &amp; monterey safari</button>
+        </div>
+
+        <div class="diff-split" aria-live="polite">
+          <div class="diff-pane">
+            <div class="diff-pane__head diff-pane__head--fail">
+              <span id="diff-naive-title">NAIVE ~/.ZSHRC ALIAS</span>
+              <span id="diff-naive-badge" class="tag">EXIT 1 &middot; BROKEN</span>
+            </div>
+            <div class="diff-pane__body">
+              <div class="trace-box"><pre><code id="diff-naive-code"></code></pre></div>
+              <p id="diff-naive-note"></p>
+            </div>
+          </div>
+
+          <div class="diff-pane">
+            <div class="diff-pane__head diff-pane__head--pass">
+              <span id="diff-plugin-title">ZSH-MACOS-APPS (ZERO-FORK)</span>
+              <span id="diff-plugin-badge" class="tag">EXIT 0 &middot; DETERMINISTIC</span>
+            </div>
+            <div class="diff-pane__body">
+              <div class="trace-box"><pre><code id="diff-plugin-code"></code></pre></div>
+              <p id="diff-plugin-note"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="z-table" aria-label="Capability comparison matrix">
+            <thead>
+              <tr>
+                <th>Capability</th>
+                <th>Manual <code>alias safari="open -a Safari"</code></th>
+                <th>Raw <code>open -a &lt;App&gt; &lt;arg&gt;</code></th>
+                <th><code>zsh-macos-apps</code></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Bare domain (<code>safari example.com</code>)</strong></td>
+                <td>Fails (<code>file does not exist</code>)</td>
+                <td>Fails (<code>file does not exist</code>)</td>
+                <td>Rewrites to <code>https://example.com</code></td>
+              </tr>
+              <tr>
+                <td><strong>Local dev &amp; LAN (<code>localhost:3000</code>, <code>:5173</code>, <code>nas:5000</code>)</strong></td>
+                <td>Fails</td>
+                <td>Fails</td>
+                <td>Rewrites to <code>http://...</code> (<code>:443</code> &rarr; <code>https://</code>)</td>
+              </tr>
+              <tr>
+                <td><strong>Unquoted URL <code>?</code> / <code>[::1]</code> + local <code>*.html</code></strong></td>
+                <td>Zsh <code>no matches found</code></td>
+                <td>Zsh <code>no matches found</code></td>
+                <td><code>noglob</code> on browsers + <code>no_bare_glob_qual</code> local globbing</td>
+              </tr>
+              <tr>
+                <td><strong>macOS 10.15&ndash;12 &amp; 13+ Cryptex <code>Safari.app</code></strong></td>
+                <td>Manual path drift</td>
+                <td>N/A</td>
+                <td>Canonical <code>:A</code> + Monterey guard &rarr; <code>$MACOS_DEFAULT_APPS</code></td>
+              </tr>
+              <tr>
+                <td><strong>Collision &amp; late-<code>PATH</code> protection</strong></td>
+                <td>Shadows silently</td>
+                <td>Manual</td>
+                <td>5-layer check + <code>app-*</code> fallback + <code>DEFER_INIT=1</code></td>
+              </tr>
+              <tr>
+                <td><strong>Installed app map (<code>$MACOS_INSTALLED_APPS</code>)</strong></td>
+                <td>Manual per app</td>
+                <td>None</td>
+                <td>Opt-in <code>.zshrc</code> map, atomic <code>0600</code> file &amp; CLI</td>
+              </tr>
+              <tr>
+                <td><strong>Startup forks / <code>eval</code> / stdout</strong></td>
+                <td><code>0</code> / <code>0</code> / <code>0</code></td>
+                <td>N/A</td>
+                <td><code>0</code> forks* / <code>0</code> <code>eval</code> / <code>0</code> output</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <footer class="z-status">
+        <span>*0 FORKS ON STANDARD ZSH WITH ZSH/SYSTEM + ZSH/FILES; LAZY MEMOIZED PLUTIL ON FIRST UNKNOWN APP CALL</span>
+        <span>ZERO ALIAS SPAGHETTI</span>
+      </footer>
+    </section>
+
+    <!-- ==================================================================
+         WINDOW 04: INTERACTIVE .ZSHRC CONFIGURATOR (zshrc.cfg)
+         ================================================================== -->
+    <section id="config" class="z-win" data-focused="false" aria-labelledby="config-heading">
+      <header class="z-titlebar" data-win-bar>
+        <span class="z-titlebar__left">
+          <span>zshrc.cfg</span>
+          <span>&mdash;</span>
+          <span>interactive ~/.zshrc configurator &amp; map inspector</span>
+        </span>
+        <span class="z-titlebar__right">
+          <span class="z-titlebar__meta">LIVE ASSOCIATIVE ARRAYS</span>
+          <span class="z-glyphs" aria-hidden="true">
+            <span class="z-glyph-shade"></span>
+            <span class="z-glyph-box"></span>
+          </span>
+        </span>
+      </header>
+
+      <div class="z-client">
+        <div class="sec-head">
+          <h2 id="config-heading">Interactive <code>~/.zshrc</code> Configurator</h2>
+          <p class="sec-sass">&ldquo;Set four lines once. Never edit shell glue again when you install a browser.&rdquo;</p>
+        </div>
+
+        <div class="cfg-split">
+          <div class="cfg-controls">
+            <div class="cfg-field">
+              <span class="cfg-field__label">ZSH_MACOS_APPS_MAP_INSTALLED</span>
+              <div class="z-btn-row" role="group" aria-label="ZSH_MACOS_APPS_MAP_INSTALLED">
+                <button type="button" class="z-btn" data-cfg="mapInstalled" data-val="1" aria-pressed="true">1 (map + cmds)</button>
+                <button type="button" class="z-btn" data-cfg="mapInstalled" data-val="map-only" aria-pressed="false">map-only</button>
+                <button type="button" class="z-btn" data-cfg="mapInstalled" data-val="0" aria-pressed="false">0 (default only)</button>
+              </div>
+              <span class="cfg-field__hint">Controls whether non-default apps populate <code>$MACOS_INSTALLED_APPS</code> and bind global commands.</span>
+            </div>
+
+            <div class="cfg-field">
+              <span class="cfg-field__label">ZSH_MACOS_APPS_NOGLOB</span>
+              <div class="z-btn-row" role="group" aria-label="ZSH_MACOS_APPS_NOGLOB">
+                <button type="button" class="z-btn" data-cfg="noglob" data-val="browsers" aria-pressed="true">browsers (default)</button>
+                <button type="button" class="z-btn" data-cfg="noglob" data-val="all" aria-pressed="false">all</button>
+                <button type="button" class="z-btn" data-cfg="noglob" data-val="0" aria-pressed="false">0 (off)</button>
+              </div>
+              <span class="cfg-field__hint">Wraps browser commands in <code>alias cmd="noglob cmd"</code> so unquoted <code>?</code> and <code>[::1]</code> work.</span>
+            </div>
+
+            <div class="cfg-field">
+              <span class="cfg-field__label">ZSH_MACOS_APPS_DEFER_INIT</span>
+              <div class="z-btn-row" role="group" aria-label="ZSH_MACOS_APPS_DEFER_INIT">
+                <button type="button" class="z-btn" data-cfg="deferInit" data-val="0" aria-pressed="true">0 (immediate)</button>
+                <button type="button" class="z-btn" data-cfg="deferInit" data-val="1" aria-pressed="false">1 (precmd hook)</button>
+              </div>
+              <span class="cfg-field__hint">Defers binding to first prompt so late <code>brew shellenv</code>, <code>nvm</code>, or <code>pyenv</code> paths are never shadowed.</span>
+            </div>
+
+            <div class="cfg-field">
+              <span class="cfg-field__label">ZSH_MACOS_APPS_MAP_FILE</span>
+              <div class="z-btn-row" role="group" aria-label="ZSH_MACOS_APPS_MAP_FILE">
+                <button type="button" class="z-btn" data-cfg="mapFile" data-val="0" aria-pressed="true">off (in-memory)</button>
+                <button type="button" class="z-btn" data-cfg="mapFile" data-val="xdg" aria-pressed="false">xdg cache (0600)</button>
+              </div>
+              <span class="cfg-field__hint">Atomically writes <code>$MACOS_INSTALLED_APPS</code> via zero-fork <code>sysopen -m 0600</code> when mapping is active.</span>
+            </div>
+
+            <div class="cfg-field">
+              <span class="cfg-field__label">ZSH_MACOS_APPS_MAP (custom shorthands)</span>
+              <div class="z-btn-row" id="cfg-custom-presets" role="group" aria-label="Preset custom mappings">
+                <button type="button" class="z-btn z-btn--sm" data-preset-cmd="gchrome" data-preset-app="Google Chrome" aria-pressed="true">gchrome &rarr; Google Chrome</button>
+                <button type="button" class="z-btn z-btn--sm" data-preset-cmd="ff" data-preset-app="Firefox" aria-pressed="false">ff &rarr; Firefox</button>
+                <button type="button" class="z-btn z-btn--sm" data-preset-cmd="obs" data-preset-app="Obsidian" aria-pressed="false">obs &rarr; Obsidian</button>
+              </div>
+              <form id="cfg-custom-form" class="custom-add-row" autocomplete="off">
+                <label for="cfg-custom-key" class="sr-only">Custom command name</label>
+                <input id="cfg-custom-key" type="text" placeholder="cmd (e.g. code-app)" spellcheck="false">
+                <label for="cfg-custom-target" class="sr-only">Target macOS application</label>
+                <select id="cfg-custom-target">
+                  <option value="Google Chrome">Google Chrome</option>
+                  <option value="Firefox">Firefox</option>
+                  <option value="Brave Browser">Brave Browser</option>
+                  <option value="Ghostty">Ghostty</option>
+                  <option value="iTerm">iTerm</option>
+                  <option value="Obsidian">Obsidian</option>
+                  <option value="Visual Studio Code">Visual Studio Code</option>
+                  <option value="VLC">VLC</option>
+                  <option value="Safari">Safari</option>
+                </select>
+                <button type="submit" class="z-btn z-btn--sm">+ add</button>
+              </form>
+              <div id="cfg-custom-err" class="cfg-err" hidden></div>
+              <div id="cfg-custom-active" class="z-btn-row"></div>
+            </div>
+
+            <div class="z-btn-row">
+              <button type="button" id="cfg-sync-sim" class="z-btn z-btn--invert">apply to simulator</button>
+              <button type="button" id="cfg-reset" class="z-btn">reset defaults</button>
+            </div>
+          </div>
+
+          <div class="cfg-outputs">
+            <div class="cfg-code-pane">
+              <div class="pane-bar">
+                <span>GENERATED ~/.ZSHRC BLOCK (place above plugin load)</span>
+                <button type="button" id="cfg-copy" class="z-btn z-btn--sm">copy snippet</button>
+              </div>
+              <div class="pane-code">
+                <pre><code id="cfg-zshrc-code"></code></pre>
+              </div>
+            </div>
+
+            <div class="maps-dual">
+              <div class="map-box">
+                <div class="pane-bar">
+                  <span>$MACOS_INSTALLED_APPS</span>
+                  <span id="cfg-installed-count" class="tag">0 ENTRIES</span>
+                </div>
+                <ul id="cfg-installed-list" class="map-list"></ul>
+              </div>
+
+              <div class="map-box">
+                <div class="pane-bar">
+                  <span>$MACOS_APPS (bound cmds)</span>
+                  <span id="cfg-bound-count" class="tag tag--inv">0 CMDS</span>
+                </div>
+                <ul id="cfg-bound-list" class="map-list"></ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="z-status">
+        <span>ZSTYLE FALLBACK ALSO SUPPORTED: zstyle ':macos-apps:init' map-installed 1</span>
+        <span>PROTECTED: RESWORDS &amp; BUILTINS CAN NEVER BE SHADOWED</span>
+      </footer>
+    </section>
+
+    <!-- ==================================================================
+         WINDOW 05: SECURITY & ARCHITECTURE AUDIT CARD (audit.sec)
+         ================================================================== -->
+    <section id="audit" class="z-win" data-focused="false" aria-labelledby="audit-heading">
+      <header class="z-titlebar" data-win-bar>
+        <span class="z-titlebar__left">
+          <span>audit.sec</span>
+          <span>&mdash;</span>
+          <span>hardened invariants &amp; threat model</span>
+        </span>
+        <span class="z-titlebar__right">
+          <span class="z-titlebar__meta">180+ PASS</span>
+          <span class="z-glyphs" aria-hidden="true">
+            <span class="z-glyph-shade"></span>
+            <span class="z-glyph-box"></span>
+          </span>
+        </span>
+      </header>
+
+      <div class="z-client">
+        <div class="sec-head">
+          <h2 id="audit-heading">Security &amp; Architecture Audit</h2>
+          <p class="sec-sass">&ldquo;Treating untrusted .app names, Info.plists, and glob qualifiers as hostile &mdash; because the filesystem is not your friend.&rdquo;</p>
+        </div>
+
+        <div class="audit-stats">
+          <div class="audit-stat">
+            <div class="audit-stat__num">0</div>
+            <div class="audit-stat__lbl">Startup fork(2) calls</div>
+          </div>
+          <div class="audit-stat">
+            <div class="audit-stat__num">0</div>
+            <div class="audit-stat__lbl">Arithmetic / glob ACE vectors</div>
+          </div>
+          <div class="audit-stat">
+            <div class="audit-stat__num">0600</div>
+            <div class="audit-stat__lbl">sysopen O_CREAT|O_EXCL|O_NOFOLLOW</div>
+          </div>
+          <div class="audit-stat">
+            <div class="audit-stat__num">180+</div>
+            <div class="audit-stat__lbl">Hermetic, PTY &amp; Cryptex tests</div>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="z-table" aria-label="Security and architectural invariants">
+            <thead>
+              <tr>
+                <th>Invariant</th>
+                <th>Adversarial Vector</th>
+                <th>Hardened Implementation in <code>macos-apps.zsh</code></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Zero Startup Forks &amp; Zero <code>eval</code></strong></td>
+                <td><code>find</code>/<code>ls</code>/<code>plutil</code> subprocess storms slow shell boot and break P10k instant prompt.</td>
+                <td>Pure-Zsh <code>(N-/)</code> bundle globs, single C-level multi-name <code>function "${bound_cmds[@]}"</code>, zero-fork <code>zsh/system</code> + <code>zsh/files</code> map writes, and lazy memoized <code>/usr/bin/plutil</code> only on first unknown third-party app call.</td>
+              </tr>
+              <tr>
+                <td><strong>Zero Arithmetic Subscript ACE</strong></td>
+                <td>Crafted <code>.app</code> path containing <code>$(...)</code> evaluated inside Zsh <code>(( assoc[$app_path] ))</code>.</td>
+                <td>Never passes untrusted bundle paths into arithmetic <code>(( ... ))</code>; cache lookups use literal string equality (<code>[[ "${_MACOS_APPS_URL_CAP_CACHE[$app_path]}" == "1" ]]</code>), and IPv4 octet math is length-bounded base-10 (<code>10#$oct</code>).</td>
+              </tr>
+              <tr>
+                <td><strong>Zero Bare Glob Qualifier ACE</strong></td>
+                <td>Passing <code>*(e:echo pwned:)</code> to <code>safari --print-cmd</code> during <code>noglob</code> wildcard expansion.</td>
+                <td>Outer guard rejects tokens containing <code>(</code>, <code>)</code>, <code>?*=*</code>, URI schemes, or normalized URLs; inner expansion isolates inside an anonymous function with <code>no_extended_glob no_bare_glob_qual no_brace_ccl no_ksh_glob no_sh_glob no_bad_pattern null_glob</code>.</td>
+              </tr>
+              <tr>
+                <td><strong><code>sysopen</code> <code>0600</code> Atomic Writes</strong></td>
+                <td>Temp-file symlink clobbering (<code>map.tmp.$$ -&gt; victim</code>), existing directory targets, <code>umask 0000</code>, or <code>PATH=""</code>.</td>
+                <td>Refuses symlink (<code>[[ -L "$target_file" ]]</code>) and directory (<code>[[ -d "$target_file" ]]</code>) targets before touching temp files, enforces <code>zstat</code> size cap before slurping, writes atomically via <code>sysopen -w -o creat,excl,nofollow -m 0600</code> + <code>zf_mv</code>, and skips unchanged disk writes.</td>
+              </tr>
+              <tr>
+                <td><strong>Monterey + Cryptex Safari Parity</strong></td>
+                <td>macOS 13+ symlinks <code>/Applications/Safari.app</code> into Cryptex; macOS 10.15&ndash;12 keeps a real bundle.</td>
+                <td>Canonicalizes every bundle via <code>:A</code>, deduplicates targets, and classifies both Cryptex <code>/System/*</code> and Monterey <code>/Applications/Safari.app</code> strictly under <code>$MACOS_DEFAULT_APPS</code> &mdash; plus binds <code>system-settings</code> &harr; <code>system-preferences</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>PTY <code>&lt;TAB&gt;</code> &amp; Plugin Standard</strong></td>
+                <td>Broken completion hooks under <code>complete_aliases</code> / <code>ksh_arrays</code> or dirty reload/unload.</td>
+                <td>Real PTY <code>compinit</code> verification across option sets, strict <code>ZERO</code>/<code>PMSPEC</code>/<code>zsh_macos_apps_plugin_unload</code> compliance, and exact wrapper-body verification before <code>unfunction</code>.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="suite-grid" aria-label="Verified test suites">
+          <div class="suite-row"><span>Suite 01 &middot; Entrypoints, LICENSE, Non-Darwin Guard &amp; Silent Startup</span><span class="tag tag--inv">PASS</span></div>
+          <div class="suite-row"><span>Suite 02 &middot; Bare-Domain, Localhost, LAN, File, Glob &amp; Flag Dispatch</span><span class="tag tag--inv">PASS</span></div>
+          <div class="suite-row"><span>Suite 03 &middot; Security Hardening (ACE #1/#2, Symlink/Dir, Info.plist)</span><span class="tag tag--inv">PASS</span></div>
+          <div class="suite-row"><span>Suite 04 &middot; macOS 10.15&ndash;12 Monterey Safari &amp; Strict Zsh Options</span><span class="tag tag--inv">PASS</span></div>
+          <div class="suite-row"><span>Suite 05 &middot; Collision Guard, Override Preservation, Doctor &amp; DEFER_INIT</span><span class="tag tag--inv">PASS</span></div>
+          <div class="suite-row"><span>Suite 06 &middot; Toggles, zstyle, Duplicate Slugs, Exclude, iWork &amp; URL_APPS</span><span class="tag tag--inv">PASS</span></div>
+          <div class="suite-row"><span>Suite 07 &middot; Installed-App Mapping, Reload, JSON/TSV CLI &amp; Compile</span><span class="tag tag--inv">PASS</span></div>
+          <div class="suite-row"><span>Suite 08 &middot; Real PTY &lt;TAB&gt; Interactive Completion Verification</span><span class="tag tag--inv">PASS</span></div>
+          <div class="suite-row"><span>Suite 09 &middot; Isolated install.sh / uninstall.sh Safety Round-Trip</span><span class="tag tag--inv">PASS</span></div>
+          <div class="suite-row"><span>Suite 10 &middot; Live macOS Host Cryptex &amp; Dry-Run Audit</span><span class="tag tag--inv">PASS</span></div>
+        </div>
+      </div>
+
+      <footer class="z-status">
+        <span>VERIFY LOCALLY: make check (LINT + HERMETIC/PTY TEST SUITE + COLD-LOAD BENCH)</span>
+        <span>ZERO GUI APPS LAUNCHED IN TESTS</span>
+      </footer>
+    </section>
+
+    <!-- ==================================================================
+         WINDOW 06: QUICKSTART INSTALL TABS (install.sh)
+         ================================================================== -->
+    <section id="install" class="z-win" data-focused="false" aria-labelledby="install-heading">
+      <header class="z-titlebar" data-win-bar>
+        <span class="z-titlebar__left">
+          <span>install.sh</span>
+          <span>&mdash;</span>
+          <span>quickstart plugin manager snippets</span>
+        </span>
+        <span class="z-titlebar__right">
+          <span class="z-titlebar__meta">7 METHODS</span>
+          <span class="z-glyphs" aria-hidden="true">
+            <span class="z-glyph-shade"></span>
+            <span class="z-glyph-box"></span>
+          </span>
+        </span>
+      </header>
+
+      <div class="z-client">
+        <div class="sec-head">
+          <h2 id="install-heading">Quickstart Install</h2>
+          <p class="sec-sass">&ldquo;Pick your plugin manager, paste three lines, close your dotfiles.&rdquo;</p>
+        </div>
+
+        <div class="z-btn-row install-tabs" role="tablist" aria-label="Installation methods">
+          <button type="button" class="z-btn" role="tab" id="tab-omz" aria-selected="true" aria-controls="panel-omz" data-install-tab="omz">Oh My Zsh</button>
+          <button type="button" class="z-btn" role="tab" id="tab-antidote" aria-selected="false" aria-controls="panel-antidote" data-install-tab="antidote" tabindex="-1">Antidote</button>
+          <button type="button" class="z-btn" role="tab" id="tab-zinit" aria-selected="false" aria-controls="panel-zinit" data-install-tab="zinit" tabindex="-1">Zinit</button>
+          <button type="button" class="z-btn" role="tab" id="tab-sheldon" aria-selected="false" aria-controls="panel-sheldon" data-install-tab="sheldon" tabindex="-1">Sheldon</button>
+          <button type="button" class="z-btn" role="tab" id="tab-znap" aria-selected="false" aria-controls="panel-znap" data-install-tab="znap" tabindex="-1">Znap</button>
+          <button type="button" class="z-btn" role="tab" id="tab-zimfw" aria-selected="false" aria-controls="panel-zimfw" data-install-tab="zimfw" tabindex="-1">Zimfw</button>
+          <button type="button" class="z-btn" role="tab" id="tab-direct" aria-selected="false" aria-controls="panel-direct" data-install-tab="direct" tabindex="-1">Direct Source</button>
+        </div>
+
+        <div id="panel-omz" class="install-panel" role="tabpanel" aria-labelledby="tab-omz">
+          <div class="pane-bar">
+            <span>OH MY ZSH &mdash; ./install.sh (or direct custom plugin clone)</span>
+            <button type="button" class="z-btn z-btn--sm" data-copy-target="code-omz">copy</button>
+          </div>
+          <div class="pane-code"><pre><code id="code-omz">git clone https://github.com/dstadulis/zsh-macos-apps.git
+cd zsh-macos-apps
+./install.sh
+
+# In ~/.zshrc (above `source $ZSH/oh-my-zsh.sh`):
+ZSH_MACOS_APPS_MAP_INSTALLED=1
+plugins=(git macos zsh-macos-apps)</code></pre></div>
+          <div class="install-meta">
+            <span>Links into <code>$ZSH_CUSTOM/plugins/zsh-macos-apps</code>, compiles <code>.zwc</code> wordcode, clears stale <code>.zcompdump*</code>.</span>
+            <span>Place after <code>macos</code> to keep OMZ <code>music</code> + <code>app-music</code>.</span>
+          </div>
+        </div>
+
+        <div id="panel-antidote" class="install-panel" role="tabpanel" aria-labelledby="tab-antidote" hidden>
+          <div class="pane-bar">
+            <span>ANTIDOTE &mdash; ~/.zsh_plugins.txt</span>
+            <button type="button" class="z-btn z-btn--sm" data-copy-target="code-antidote">copy</button>
+          </div>
+          <div class="pane-code"><pre><code id="code-antidote"># ~/.zsh_plugins.txt
+dstadulis/zsh-macos-apps
+
+# ~/.zshrc (before `antidote load`)
+ZSH_MACOS_APPS_MAP_INSTALLED=1</code></pre></div>
+          <div class="install-meta">
+            <span>Loads root <code>zsh-macos-apps.plugin.zsh</code> per the Zsh Plugin Standard.</span>
+            <span>Zero extra build hooks required.</span>
+          </div>
+        </div>
+
+        <div id="panel-zinit" class="install-panel" role="tabpanel" aria-labelledby="tab-zinit" hidden>
+          <div class="pane-bar">
+            <span>ZINIT &mdash; ~/.zshrc</span>
+            <button type="button" class="z-btn z-btn--sm" data-copy-target="code-zinit">copy</button>
+          </div>
+          <div class="pane-code"><pre><code id="code-zinit"># ~/.zshrc
+ZSH_MACOS_APPS_MAP_INSTALLED=1
+zinit light dstadulis/zsh-macos-apps</code></pre></div>
+          <div class="install-meta">
+            <span>Honors caller <code>$ZERO</code> and <code>$PMSPEC</code> cleanly.</span>
+            <span>Supports clean teardown via <code>zsh_macos_apps_plugin_unload</code>.</span>
+          </div>
+        </div>
+
+        <div id="panel-sheldon" class="install-panel" role="tabpanel" aria-labelledby="tab-sheldon" hidden>
+          <div class="pane-bar">
+            <span>SHELDON &mdash; ~/.config/sheldon/plugins.toml</span>
+            <button type="button" class="z-btn z-btn--sm" data-copy-target="code-sheldon">copy</button>
+          </div>
+          <div class="pane-code"><pre><code id="code-sheldon"># ~/.config/sheldon/plugins.toml
+[plugins.zsh-macos-apps]
+github = "dstadulis/zsh-macos-apps"
+
+# ~/.zshrc (above `eval "$(sheldon source)"`)
+# ZSH_MACOS_APPS_MAP_INSTALLED=1</code></pre></div>
+          <div class="install-meta">
+            <span>Single root <code>*.plugin.zsh</code> prevents double initialization.</span>
+            <span>Compatible with Sheldon deferred templates.</span>
+          </div>
+        </div>
+
+        <div id="panel-znap" class="install-panel" role="tabpanel" aria-labelledby="tab-znap" hidden>
+          <div class="pane-bar">
+            <span>ZNAP &mdash; ~/.zshrc</span>
+            <button type="button" class="z-btn z-btn--sm" data-copy-target="code-znap">copy</button>
+          </div>
+          <div class="pane-code"><pre><code id="code-znap"># ~/.zshrc
+ZSH_MACOS_APPS_MAP_INSTALLED=1
+znap source dstadulis/zsh-macos-apps</code></pre></div>
+          <div class="install-meta">
+            <span>Registers <code>functions/</code> and <code>completions/</code> cleanly on <code>$fpath</code>.</span>
+            <span>Non-macOS hosts return <code>0</code> with zero mutations.</span>
+          </div>
+        </div>
+
+        <div id="panel-zimfw" class="install-panel" role="tabpanel" aria-labelledby="tab-zimfw" hidden>
+          <div class="pane-bar">
+            <span>ZIMFW &mdash; ~/.zimrc (dedicated init.zsh entrypoint)</span>
+            <button type="button" class="z-btn z-btn--sm" data-copy-target="code-zimfw">copy</button>
+          </div>
+          <div class="pane-code"><pre><code id="code-zimfw"># ~/.zimrc
+zmodule dstadulis/zsh-macos-apps
+
+# ~/.zshrc (above Zim initialization)
+# ZSH_MACOS_APPS_MAP_INSTALLED=1</code></pre></div>
+          <div class="install-meta">
+            <span>Uses dedicated <code>init.zsh</code> to wire <code>macos-apps.zsh</code>, <code>functions/</code>, and <code>completions/</code>.</span>
+            <span>Run <code>zimfw install</code> after adding to <code>~/.zimrc</code>.</span>
+          </div>
+        </div>
+
+        <div id="panel-direct" class="install-panel" role="tabpanel" aria-labelledby="tab-direct" hidden>
+          <div class="pane-bar">
+            <span>DIRECT SOURCE &mdash; ~/.zshrc (zero plugin manager)</span>
+            <button type="button" class="z-btn z-btn--sm" data-copy-target="code-direct">copy</button>
+          </div>
+          <div class="pane-code"><pre><code id="code-direct">git clone https://github.com/dstadulis/zsh-macos-apps.git ~/.local/share/zsh-macos-apps
+
+# ~/.zshrc (after `compinit`, or set ZSH_MACOS_APPS_DEFER_INIT=1)
+ZSH_MACOS_APPS_MAP_INSTALLED=1
+source ~/.local/share/zsh-macos-apps/zsh-macos-apps.plugin.zsh</code></pre></div>
+          <div class="install-meta">
+            <span>Works verbatim from read-only paths (e.g., Homebrew prefix or <code>/nix/store</code>).</span>
+            <span>Run <code>macos-apps doctor</code> to verify health and latency.</span>
+          </div>
+        </div>
+      </div>
+
+      <footer class="z-status">
+        <span>UNINSTALL SAFELY: ./uninstall.sh (OWNERSHIP-VERIFIED SYMLINK CLEANUP ONLY)</span>
+        <span>MIT LICENSE &middot; ZERO EXTERNAL RUNTIME DEPENDENCIES</span>
+      </footer>
+    </section>
+  </main>
+
+  <footer class="z-dock" aria-label="Workstation status dock">
+    <div class="z-dock__bar">
+      <span>zsh-macos-apps v1.0.0 &middot; 1bpp minimal workstation &middot; zero tracking &middot; zero cdn</span>
+      <span id="dock-polarity">MODE: WHITE (#000000 / #ffffff) &middot; 21.0:1</span>
+      <div class="z-dock__links">
+        <a href="https://github.com/dstadulis/zsh-macos-apps" target="_blank" rel="noopener noreferrer">repo</a>
+        <a href="https://github.com/dstadulis/zsh-macos-apps/blob/main/README.md" target="_blank" rel="noopener noreferrer">readme</a>
+        <a href="https://github.com/dstadulis/zsh-macos-apps/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">security</a>
+        <a href="https://github.com/dstadulis/zsh-macos-apps/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">changelog</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
