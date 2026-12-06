@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MIT
+*.zwc
+*.zwc.old
+.zcompdump*
+*.tmp*
+*~
+*.swp
+.DS_Store

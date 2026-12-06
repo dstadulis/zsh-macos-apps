@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: MIT
+# Normalize line endings to LF across all text files.
+* text=auto eol=lf
+
+# Zsh plugin, autoload functions, completions, installers, and tests
+*.zsh text eol=lf linguist-language=Shell
+*.sh text eol=lf linguist-language=Shell
+functions/* text eol=lf linguist-language=Shell
+completions/_* text eol=lf linguist-language=Shell
+
+# GitHub workflows, templates, and documentation
+*.yml text eol=lf
+*.yaml text eol=lf
+*.md text eol=lf
+Makefile text eol=lf
+
+# Compiled Zsh wordcode (if generated locally)
+*.zwc binary
+*.zwc.old binary
